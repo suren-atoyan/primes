@@ -116,8 +116,8 @@ const config = {
   urls: {
     monacoLoader: '/monaco-editor/vs/loader.js',
     monacoBase: '/monaco-editor/vs',
-    octocatIcon: '/icons/octocat.png',
-    telegramIcon: '/icons/telegram.png',
+    octocatIcon: `${process.env.PUBLIC_URL}/icons/octocat.png`,
+    telegramIcon: `${process.env.PUBLIC_URL}/icons/telegram.png`,
   },
 
   supportedThemeModes: ['dark', 'light'],
