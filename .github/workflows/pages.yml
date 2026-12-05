@@ -1,0 +1,83 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege by default. The deploy job raises its own permissions.
+permissions:
+  contents: read
+
+# Runs for master and manual runs share the "pages" group: they are queued one
+# after another and a deployment in progress is never cancelled. Pull requests
+# only build, so each gets its own group and neither waits for nor displaces a
+# deployment; a newer push to the same pull request replaces its older build.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # react-scripts 3.0.1 (webpack 4) hashes with MD4, which OpenSSL 3 in
+      # Node 17+ rejects (ERR_OSSL_EVP_UNSUPPORTED). Node 16 builds it as is;
+      # a newer Node would need NODE_OPTIONS=--openssl-legacy-provider.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 16.20.2
+
+      # Do not rely on the runner image shipping yarn classic. This is also why
+      # setup-node's "cache: yarn" is not used: it needs yarn before this step.
+      - name: Install yarn classic
+        run: npm install --global yarn@1.22.22
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --non-interactive
+
+      # The site is served from https://suren-atoyan.github.io/primes/, so the
+      # base path is /primes. Change it here if the site moves (empty for a
+      # domain root).
+      - name: Build
+        run: yarn build
+        env:
+          PUBLIC_URL: /primes
+
+      # "Save" and "Share" put the app state in the URL path (/primes/<hex>).
+      # Pages has no rewrite rules, so serve the app for such paths through
+      # the 404 page.
+      - name: Add 404.html fallback for state URLs
+        run: cp build/index.html build/404.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Fails early with a clear message if Pages is not enabled for this
+      # repository with "GitHub Actions" as the source.
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
