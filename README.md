@@ -4,7 +4,7 @@ It's a playground for examining and playing with prime numbers. It also gives an
 
 ### Demo
 
-You can try it simply by opening this [link](https://primes.surenatoyan.com/)
+You can try it simply by opening this [link](https://suren-atoyan.github.io/primes/)
 
 ### Development
 
